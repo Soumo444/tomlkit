@@ -787,7 +787,7 @@ class Container(_CustomDict):  # type: ignore[type-arg]
 
     def _render_aot_table(self, table: Table, prefix: str | None = None) -> str:
         cur = ""
-        _key = prefix or ""
+        _key = table.display_name if table.display_name is not None else prefix or ""
         open_, close = "[[", "]]"
 
         cur += (

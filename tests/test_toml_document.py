@@ -2026,3 +2026,46 @@ def test_emptied_array_of_tables_is_relative_to_the_nearest_header() -> None:
     doc["t"]["u"]["a"].pop()
 
     assert doc.as_string() == "[t]\nu.a = []\n"
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        # A nested array-of-tables header added below an existing element keeps
+        # the spacing around its dots.
+        "[[a]]\n[[a . b]]\n",
+        # ... at more than one level.
+        "[[a . b]]\n[[a . b . c]]\n",
+        # ... and the quote style of its keys.
+        '[[a]]\n[["a" . "b c"]]\n',
+        "[[a]]\n[['a' . 'b']]\n",
+        # Each element of the same array is rendered from its own header.
+        "[[ a . b ]]\nx = 1\n[[a.b]]\ny = 2\n",
+        # A table defined before the array of tables is not affected either.
+        '[a]\n[[a . "b-c"]]\nx = 1\n',
+    ],
+)
+def test_aot_headers_preserve_their_original_formatting(content: str) -> None:
+    # AoT element headers used to be rebuilt from the parent path and the key
+    # suffix, dropping the original dot spacing and quoted keys of headers that
+    # extend an earlier array of tables.
+    assert parse(content).as_string() == content
+
+
+def test_editing_parsed_aot_keeps_original_header_formatting() -> None:
+    content = '[[ a . "b-c" ]]\nx = 1\n[[a."b-c"]]\ny = 2\n'
+    doc = parse(content)
+    doc["a"]["b-c"][0]["z"] = 3
+
+    out = doc.as_string()
+    assert out == ('[[ a . "b-c" ]]\nx = 1\nz = 3\n[[a."b-c"]]\ny = 2\n')
+    assert parse(out).unwrap() == doc.unwrap()
+
+
+def test_appended_aot_element_renders_full_header() -> None:
+    doc = parse("[[a]]\n[[ a . b ]]\nx = 1\n")
+    doc["a"][0]["b"].append({"x": 2})
+
+    out = doc.as_string()
+    assert out.startswith("[[a]]\n[[ a . b ]]\nx = 1\n")
+    assert parse(out).unwrap() == doc.unwrap()
